@@ -1,6 +1,6 @@
 # McCabe-Thiele Binary Distillation Solver
 
-An interactive binary distillation solver built with Python and Streamlit.
+Interactive Python & Streamlit tool for binary distillation design using the McCabe–Thiele method, with VLE analysis, stage calculations, reflux analysis, and graphical visualization.
 
 ## Features
 - McCabe-Thiele graphical method
