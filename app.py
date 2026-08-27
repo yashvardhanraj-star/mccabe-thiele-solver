@@ -1,16 +1,16 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import streamlit as st
-
+ 
 def equilibrium_curve(alpha, x):
     return (alpha * x) / (1 + (alpha - 1) * x)
-
+ 
 def equilibrium_x_from_y(alpha, y):
     return y / (alpha - (alpha - 1) * y)
-
+ 
 def rectifying_line(R, xD, x):
     return (R / (R + 1)) * x + xD / (R + 1)
-
+ 
 def find_intersection(R, xD, q, zF):
     if abs(q - 1) < 1e-6:
         x_int = zF
@@ -23,22 +23,54 @@ def find_intersection(R, xD, q, zF):
         x_int = (b2 - b1) / (a1 - a2)
         y_int = rectifying_line(R, xD, x_int)
     return x_int, y_int
-
+ 
 def stripping_line(xB, x_int, y_int, x):
     slope = (y_int - xB) / (x_int - xB)
     return slope * (x - xB) + xB
-
+ 
 def minimum_reflux(alpha, xD, xB, zF, q):
+    """
+    R_min is set by the pinch point: where the q-line crosses the
+    equilibrium curve. That point is only x = zF when q = 1 (vertical
+    q-line). For every other q it has to be solved for directly, so we
+    intersect the q-line with the equilibrium curve properly instead of
+    assuming x_pinch = zF or zF/q.
+    """
     if abs(q - 1) < 1e-6:
+        # Saturated liquid feed: q-line is vertical at x = zF
         x_pinch = zF
+        y_pinch = equilibrium_curve(alpha, x_pinch)
+    elif abs(q) < 1e-6:
+        # Saturated vapor feed: q-line is horizontal at y = zF
+        y_pinch = zF
+        x_pinch = equilibrium_x_from_y(alpha, y_pinch)
+        y_pinch = equilibrium_curve(alpha, x_pinch)
     else:
-        x_pinch = zF / q
-    y_pinch = equilibrium_curve(alpha, x_pinch)
+        m = q / (q - 1)
+        c = -zF / (q - 1)
+        # Solve m*x + c = alpha*x / (1 + (alpha-1)*x)  for x:
+        # m(alpha-1) x^2 + [m + c(alpha-1) - alpha] x + c = 0
+        A = m * (alpha - 1)
+        B = m + c * (alpha - 1) - alpha
+        C = c
+        if abs(A) < 1e-12:
+            x_pinch = -C / B
+        else:
+            disc = max(B**2 - 4 * A * C, 0.0)
+            r1 = (-B + disc**0.5) / (2 * A)
+            r2 = (-B - disc**0.5) / (2 * A)
+            candidates = [r for r in (r1, r2) if 0.0 <= r <= 1.0]
+            if candidates:
+                x_pinch = min(candidates, key=lambda r: abs(r - zF))
+            else:
+                x_pinch = zF  # fallback safety net
+        y_pinch = equilibrium_curve(alpha, x_pinch)
+ 
     if abs(y_pinch - x_pinch) < 1e-9:
         return 0.0
     R_min = (xD - y_pinch) / (y_pinch - x_pinch)
     return max(0.0, R_min)
-
+ 
 def count_stages(alpha, R, xD, xB, q, zF):
     x_int, y_int = find_intersection(R, xD, q, zF)
     stages = []
@@ -47,7 +79,7 @@ def count_stages(alpha, R, xD, xB, q, zF):
     x_current = xD
     y_current = xD
     stages.append((x_current, y_current))
-
+ 
     for _ in range(100):
         if x_current <= xB:
             break
@@ -66,11 +98,11 @@ def count_stages(alpha, R, xD, xB, q, zF):
         stages.append((x_eq, y_next))
         x_current = x_eq
         y_current = y_next
-
+ 
     if feed_stage is None:
         feed_stage = n_stages
     return stages, n_stages, feed_stage
-
+ 
 def plot_mccabe_thiele(alpha, R, xD, xB, zF, q):
     fig, ax = plt.subplots(figsize=(8, 8))
     x = np.linspace(0, 1, 500)
@@ -113,12 +145,12 @@ def plot_mccabe_thiele(alpha, R, xD, xB, zF, q):
     ax.legend(loc='upper left', fontsize=9)
     ax.grid(True, alpha=0.3)
     return fig, n_stages, feed_stage
-
+ 
 st.set_page_config(page_title="McCabe-Thiele Solver", page_icon="🧪", layout="wide")
 st.title("🧪 McCabe-Thiele Distillation Solver")
 st.markdown("**Binary distillation design tool** — built for Chemical Engineers")
 st.markdown("---")
-
+ 
 st.sidebar.header("📥 Input Parameters")
 st.sidebar.subheader("Feed & Products")
 zF = st.sidebar.slider("Feed Composition zF",      0.01, 0.99, 0.45, 0.01)
@@ -145,7 +177,7 @@ q_map = {
 q = q_map[q_label]
 st.sidebar.markdown("---")
 st.sidebar.markdown("Built by **Yashvardhan** | ChemE, BIT Mesra")
-
+ 
 error = False
 if xB >= zF:
     st.error("⚠️ xB must be less than zF")
@@ -157,7 +189,7 @@ R_min = minimum_reflux(alpha, xD, xB, zF, q)
 if R <= R_min:
     st.error(f"⚠️ R ({R}) must be greater than R_min ({R_min:.3f}). Please increase R.")
     error = True
-
+ 
 if not error:
     fig, n_stages, feed_stage = plot_mccabe_thiele(alpha, R, xD, xB, zF, q)
     col1, col2 = st.columns([2, 1])
@@ -192,3 +224,4 @@ if not error:
 | q = 0   | Saturated vapor |
 | q < 0   | Superheated vapor |
         """)
+ 
