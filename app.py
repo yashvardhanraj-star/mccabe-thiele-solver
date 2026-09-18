@@ -176,7 +176,7 @@ q_map = {
 }
 q = q_map[q_label]
 st.sidebar.markdown("---")
-st.sidebar.markdown("Built by **Yashvardhan** | ChemE, BIT Mesra")
+st.sidebar.markdown("Built by **Bhoomi Khare** | ChemE, BIT Mesra")
  
 error = False
 if xB >= zF:
